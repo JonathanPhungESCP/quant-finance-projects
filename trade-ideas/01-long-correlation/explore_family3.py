@@ -151,5 +151,8 @@ if __name__ == "__main__":
           "| Variable behind the signal | Alerts with data | Followed by a large loss | Median, real alerts | Median, false alerts | p |", "|---|---|---|---|---|---|"]
     for _, m in C.sort_values("p").iterrows():
         L.append(f"| {m['signal']} | {m['alerts']} | {m['true']} | " + (f"{m['med_true']:+.3f} | {m['med_false']:+.3f} | {m['p']:.3f} |" if m["p"] == m["p"] else "too few | | |"))
-    L += ["", f"Sources: {SOURCES}", ""]
+    L += ["", "Limits specific to this family. The two financial-conditions indices (NFCI, St. Louis Fed) are re-estimated over their whole history at each release: "
+          "the values used here are today's, not those published at the time, so their rows are flattered by hindsight. Most series start between 2002 and 2011 and "
+          "cover 10 to 15 of the 18 episodes. Closing open tranches is what cuts the drawdown in almost every row, whatever the signal.",
+          "", f"Sources: {SOURCES}", ""]
     open(os.path.join(HERE, "EXPLORATION_FAMILY3.md"), "w").write("\n".join(L)); print("\n".join(L))
