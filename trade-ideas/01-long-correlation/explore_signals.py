@@ -38,6 +38,19 @@ FAMILY = [
 ]
 CREDIT_RULE = "Credit spread widening over 21 days"
 
+# Second family, added on 2026-12-15 before its first run: signals that do not come from credit.
+FAMILY += [
+    ("10-year yield up over 21 days", "tnx_chg21", "high"), ("10-year yield down over 21 days", "tnx_chg21", "low"),
+    ("Dollar up over 21 days", "dxy_ret21", "high"), ("Yen up against the dollar over 21 days", "jpy_ret21", "low"),
+    ("Oil up over 21 days", "oil_ret21", "high"), ("Oil down over 21 days", "oil_ret21", "low"), ("Gold up over 21 days", "gold_ret21", "high"),
+    ("Small caps lagging large caps over 21 days", "rut_rel21", "low"), ("Hang Seng down over 21 days", "hsi_ret21", "low"),
+    ("DAX down over 21 days", "dax_ret21", "low"), ("Nikkei down over 21 days", "nik_ret21", "low"),
+    ("Nasdaq vol rich to S&P vol (VXN/VIX high)", "vxn_vix", "high"), ("S&P 500 up strongly over 63 days", "ret63", "high"),
+    ("21-day realized vol very low", "rv21", "low"), ("VIX barely above realized vol", "vrp", "low"),
+    ("S&P 500 within 1% of its 1-year high", "dd1", "flag_high"),
+]
+YAHOO_EXTRA = {"^TNX": "tnx", "DX-Y.NYB": "dxy", "JPY=X": "jpy", "CL=F": "oil", "GC=F": "gold", "^RUT": "rut", "^HSI": "hsi", "^GDAXI": "dax", "^N225": "nik", "^VXN": "vxn"}
+
 # What happened in each loss episode, keyed by the date of its first losing tranche. These labels are the author's own
 # attribution from general market history, not a sourced chronology. origin: "credit" = financial or credit stress that
 # was already building; "outside" = a shock that started outside credit markets (abroad, politics, market structure).
@@ -84,6 +97,18 @@ def fetch(save_to=None):
         time.sleep(8)
     px.index = pd.to_datetime(px.index).tz_localize(None)
     raw["YAHOO"] = px.to_csv()
+    ex = {}
+    for t in YAHOO_EXTRA:                                             # one by one: Yahoo drops tickers from large batches
+        for _ in range(3):
+            try:
+                c = yf.download(t, start="1990-01-01", auto_adjust=True, progress=False)["Close"]
+                c = c.iloc[:, 0] if hasattr(c, "columns") else c
+                if c.notna().sum() > 1500:
+                    c.index = pd.to_datetime(c.index).tz_localize(None); ex[t] = c; break
+            except Exception:
+                pass
+            time.sleep(5)
+    raw["YAHOO_EXTRA"] = pd.DataFrame(ex).to_csv()
     if save_to:
         os.makedirs(save_to, exist_ok=True)
         for k, v in raw.items():
@@ -110,13 +135,33 @@ def load(raw):
          "cs_chg21": cs.diff(21), "cs_chg5": cs.diff(5), "cs": cs, "ret21": np.log(spx).diff(21).reindex(r.index),
          "dd5": (spx / spx.rolling(252, min_periods=126).max() - 1).reindex(r.index), "rv5_iv": rv(5) / vix,
          "rv21_chg": rv(21).diff(21), "curve": curve}
+    ddh = (spx / spx.rolling(252, min_periods=126).max() - 1).reindex(r.index)
+    X.update({"ret63": np.log(spx).diff(63).reindex(r.index), "rv21": rv(21), "vrp": vix - rv(21), "dd1": ddh})
+    if "YAHOO_EXTRA" in raw:
+        e = pd.read_csv(io.StringIO(raw["YAHOO_EXTRA"]), index_col=0, parse_dates=True)
+        e = e[e.index <= CUT]
+        g = {v: al(e[k].dropna()) for k, v in YAHOO_EXTRA.items() if k in e.columns and e[k].notna().sum() > 1500}
+        lr = lambda k: np.log(g[k]).diff(21)
+        for k, f in (("tnx_chg21", lambda: g["tnx"].diff(21)), ("dxy_ret21", lambda: lr("dxy")), ("jpy_ret21", lambda: lr("jpy")), ("oil_ret21", lambda: lr("oil")),
+                     ("gold_ret21", lambda: lr("gold")), ("rut_rel21", lambda: lr("rut") - np.log(spx).diff(21).reindex(r.index)), ("hsi_ret21", lambda: lr("hsi")),
+                     ("dax_ret21", lambda: lr("dax")), ("nik_ret21", lambda: lr("nik")), ("vxn_vix", lambda: g["vxn"] / vix)):
+            try:
+                X[k] = f()
+            except KeyError:
+                pass
     return r, vix, X
+
+
+def pctl(x):
+    return x.dropna().expanding(min_periods=MIN_HISTORY).rank(pct=True).reindex(x.index)
 
 
 def signal(x, side):
     if side == "flag":
         return (x <= -0.05).where(x.notna()).shift(1)
-    p = x.dropna().expanding(min_periods=MIN_HISTORY).rank(pct=True).reindex(x.index)
+    if side == "flag_high":
+        return (x >= -0.01).where(x.notna()).shift(1)
+    p = pctl(x)
     return ((p >= 0.80) if side == "high" else (p <= 0.20)).where(p.notna()).shift(1)
 
 
@@ -142,7 +187,7 @@ def run(raw):
     rv2 = (r ** 2).rolling(HV).mean().shift(-HV) * 252 * 1e4
     y = ((vix ** 2 - rv2) / (2 * vix)).dropna()                      # seller's tranche P&L, vol pts
     big = (np.sqrt(rv2.reindex(y.index)) >= 1.5 * vix.reindex(y.index))
-    sig = {lab: signal(X[k], side) for lab, k, side in FAMILY}
+    sig = {lab: signal(X[k], side) for lab, k, side in FAMILY if k in X}
     # ---- 1. anatomy of the loss episodes, on the sample of the credit rule
     cr = sig[CREDIT_RULE]; ok = cr.reindex(y.index).notna()
     yy, bb, on = y[ok], big[ok], cr.reindex(y.index)[ok].astype(bool)
@@ -163,6 +208,8 @@ def run(raw):
     # ---- 2. the screen
     out = []
     for lab, k, side in FAMILY:
+        if lab not in sig:
+            continue
         s_ = sig[lab].reindex(y.index); okk = s_.notna()
         if okk.sum() < 1500:
             continue
@@ -180,7 +227,27 @@ def run(raw):
                     "dd0": a0[1], "dd1": a1[1], "r0": a0[2], "r1": a1[2],
                     "h1": (rat(ys[ys.index < half]), rat(ys.where(~o, 0.0)[ys.index < half])),
                     "h2": (rat(ys[ys.index >= half]), rat(ys.where(~o, 0.0)[ys.index >= half]))})
-    return ep, pd.DataFrame(out), {"start": yy.index[0].date(), "end": yy.index[-1].date(), "days": len(yy), "base": float(bb.mean()),
+    from scipy import stats as st
+    names = {"vix": "VIX", "vix_chg5": "VIX, 5-day change", "ts": "VIX3M/VIX", "vvix": "VVIX", "skew": "SKEW", "cs": "Credit spread", "cs_chg21": "Credit spread, 21-day change",
+             "cs_chg5": "Credit spread, 5-day change", "ret21": "S&P 500, 21-day return", "ret63": "S&P 500, 63-day return", "dd1": "S&P 500 vs its 1-year high",
+             "rv5_iv": "5-day realized vol / VIX", "rv21": "21-day realized vol", "rv21_chg": "21-day realized vol, 21-day change", "vrp": "VIX minus realized vol",
+             "curve": "Yield curve 10y-2y", "tnx_chg21": "10-year yield, 21-day change", "dxy_ret21": "Dollar, 21-day return", "jpy_ret21": "USD/JPY, 21-day return",
+             "oil_ret21": "Oil, 21-day return", "gold_ret21": "Gold, 21-day return", "rut_rel21": "Small caps minus large caps, 21 days", "hsi_ret21": "Hang Seng, 21-day return",
+             "dax_ret21": "DAX, 21-day return", "nik_ret21": "Nikkei, 21-day return", "vxn_vix": "VXN/VIX"}
+    starts = [yy.index[max(s - 1, 0)] for s, _ in episodes(bb)]         # the day before the first losing tranche
+    missed = [d for d, c in zip(starts, ep["covered"]) if c < 0.2]
+    prof = []
+    for k, nm in names.items():
+        if k not in X:
+            continue
+        pk = pctl(X[k]); v = pk.reindex(starts).dropna(); vm = pk.reindex(missed).dropna()
+        if len(v) < 8:
+            continue
+        hi, lo = int((v >= 0.8).sum()), int((v <= 0.2).sum()); n = len(v); kk = max(hi, lo)
+        prof.append({"variable": nm, "n": n, "median": float(v.median()), "top20": hi, "bottom20": lo, "side": "high" if hi >= lo else "low",
+                     "p": float(min(1.0, 2 * st.binom.sf(kk - 1, n, 0.2))), "median_missed": float(vm.median()) if len(vm) >= 5 else np.nan, "n_missed": len(vm)})
+    info_prof = pd.DataFrame(prof)
+    return ep, pd.DataFrame(out), {"profile": info_prof, "start": yy.index[0].date(), "end": yy.index[-1].date(), "days": len(yy), "base": float(bb.mean()),
                                    "loss_total": float(yy[bb].sum() / HV), "loss_avoided": float(yy[bb & on].sum() / HV),
                                    "on_share": float(on.mean()), "premium_given_up": float(yy[on & ~bb].sum() / HV)}
 
@@ -191,6 +258,8 @@ if __name__ == "__main__":
         fetch(a[1]); sys.exit(0)
     raw = ({f[:-4]: open(os.path.join(a[1], f)).read() for f in os.listdir(a[1]) if f.endswith(".csv")} if a[:1] == ["--data"] else fetch())
     ep, sc, info = run(raw)
+    prof = info.pop("profile")
+    prof.to_csv(os.path.join(HERE, "exploration_profile.csv"), index=False)
     sc.drop(columns=["h1", "h2"]).assign(h1_every=[h[0] for h in sc["h1"]], h1_rule=[h[1] for h in sc["h1"]],
                                          h2_every=[h[0] for h in sc["h2"]], h2_rule=[h[1] for h in sc["h2"]]).to_csv(os.path.join(HERE, "exploration_screen.csv"), index=False)
     ev = [EVENTS.get(str(d), ("not attributed", "?")) for d in ep["first"]]
@@ -233,5 +302,20 @@ if __name__ == "__main__":
           f"* **No p-value passes the bar for {len(sc)} signals** (smallest: {minp:.3f}, bar {0.05 / len(sc):.4f}).",
           f"* **What the best rows have in common**: they stop the selling once volatility or spreads have already moved. The largest drawdown cut is '{best['signal']}' "
           f"({best['dd0']:.0f} → {best['dd1']:.0f}), found here on years already examined. It is a description of the past, to be tested on new data, not a rule to trade.", ""]
+    pr = prof.sort_values("p")
+    L += ["## 3. What the loss episodes have in common", "",
+          f"For each of the {len(ep)} episodes, every variable is read the day before the first losing tranche and placed in its own past (percentile, 0% = lowest ever, 100% = highest). "
+          "If a variable said nothing, about one episode in five would fall in its top 20% and one in five in its bottom 20%. The p-value (two-sided, not adjusted) asks whether the fuller of the two tails is fuller than that; "
+          f"with {len(pr)} variables the bar for one of them is {0.05 / len(pr):.4f}.", "",
+          "| Variable, the day before | Episodes | Median percentile | In its top 20% | In its bottom 20% | p | Median percentile, episodes the credit rule missed |", "|---|---|---|---|---|---|---|"]
+    for _, q in pr.iterrows():
+        L.append(f"| {q['variable']} | {q['n']} | {q['median']:.0%} | {q['top20']} | {q['bottom20']} | {q['p']:.3f} | " + (f"{q['median_missed']:.0%} ({q['n_missed']})" if q['median_missed'] == q['median_missed'] else "n/a") + " |")
+    b0 = pr.iloc[0]
+    calm = prof.set_index("variable")
+    L += ["", f"* **Strongest regularity**: {b0['variable']} is in its {'top' if b0['side'] == 'high' else 'bottom'} 20% before {int(max(b0['top20'], b0['bottom20']))} of {b0['n']} episodes "
+              f"(p = {b0['p']:.3f}, bar {0.05 / len(pr):.4f}).",
+          "* **Reading across the table**: " + ("; ".join(f"{v} at a median percentile of {calm.loc[v, 'median']:.0%}" for v in ("VIX", "21-day realized vol", "S&P 500 vs its 1-year high", "Credit spread") if v in calm.index))
+          + ". The percentile of 'S&P 500 vs its 1-year high' is high when the index is close to its high.",
+          "* With fewer than twenty episodes these are descriptions, not laws: one more crisis can move any line of this table.", ""]
     open(os.path.join(HERE, "EXPLORATION.md"), "w", encoding="utf-8").write("\n".join(L))
     print(info); print(ep.to_string()); print(sc.drop(columns=["h1", "h2"]).round(3).to_string()); print(sc[["signal", "h1", "h2"]].to_string())

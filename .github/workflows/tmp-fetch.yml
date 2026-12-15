@@ -1,0 +1,27 @@
+name: Fetch public series (temporary)
+
+on:
+  push:
+    branches: [explore-signals-2]
+    paths: [".github/workflows/tmp-fetch.yml"]
+
+permissions:
+  contents: write
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pandas numpy scipy requests yfinance
+      - run: python trade-ideas/01-long-correlation/explore_signals.py --fetch-only _tmp_data && wc -c _tmp_data/*
+      - name: Commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add _tmp_data
+          git commit -m "Temporary: public series for the exploration"
+          git push
