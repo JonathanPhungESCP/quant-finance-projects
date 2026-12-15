@@ -263,3 +263,20 @@ The exploration's last section measures how fast a rule reacts once a loss episo
 * **Reported, not used to decide.** P&L per year, maximum drawdown, share of days ON, the number of large-loss episodes (realized volatility at 1.5 times the index sold) and how many the rule is ON for; the same ladder with a closing cost of 0% and 25%.
 * **Known weaknesses, stated now.** (a) Crises fall on the same dates everywhere (2008, 2011, 2020): other markets, not independent samples. (b) The volatility indices differ in method and history, and none squared is an executable strike. (c) Closing 10% above the index is an allowance, not a measured cost; in Asia liquidity in variance is thinner than in the US. (d) The euro-area years 1999–2016 were already used in protocols 4 and 8 for other rules. (e) Asian markets close before the US: a shock that starts in New York reaches the local volatility index only the next day.
 * One run, reported whatever it gives.
+
+### Protocol 9 — result
+Run on 2026-12-15, after the protocol commit and after the script was committed and checked on synthetic data; one run on the real series. Two markets entered: the euro area (VSTOXX from the STOXX public file, 1999–2026; EURO STOXX 50 from the STOXX public file to October 2016 and Yahoo after) and India (Nifty 50 and India VIX from Yahoo, 2008–2026). Japan, Hong Kong and Korea did not enter: the free sources returned no history of the VKOSPI or the VHSI, and three years only of the Nikkei volatility index. The significance bar is therefore 0.05 / 2 = 0.025. Last session used: 2026-12-14 (the session of the day of the run was incomplete in Asia and was dropped).
+
+| Seller of 1M variance at the local volatility index | Sample | P&L per year, every day → with the rule | Max drawdown, every day → with the rule | P&L per year / max drawdown |
+|---|---|---|---|---|
+| Euro area | 1999–2026 | +28.8 → +25.5 | −142.4 → −43.5 | 0.20 → 0.59 |
+| India | 2008–2026 | +18.7 → +20.8 | −156.8 → −59.8 | 0.12 → 0.35 |
+
+| Criterion | Euro area | India |
+|---|---|---|
+| 1. Ratio higher on the whole sample and on both halves | 0.20 → 0.59; 0.32 → 1.30; 0.16 → 0.32: yes | 0.12 → 0.35; 0.27 → 0.33; 0.07 → 1.31: yes |
+| 2. P&L per tranche lower on ON days, time-shift p ≤ 0.025 | +0.71 vs +2.40, p = 0.086: **no** | −0.37 vs +1.56, p = 0.134: **no** |
+
+**Not retained, in either market, and not established outside the United States.** The drawdown is cut by about two thirds in both markets and the ratio rises on every sample and half, for little or no P&L given up; the rule is ON during 21 of 23 large-loss episodes in the euro area and 9 of 12 in India. But the second criterion is missed in both, and the rule was "both". No other seed, number of draws or criterion was tried.
+
+Two remarks written after the result, which change nothing to the verdict. (a) Criterion 2 measures whether the days without a sale are bad days to sell; the exploration had already suggested that the effect comes from closing open tranches rather than from skipping sales (stop selling only: drawdown −81 in the euro area and −94 in India; with closing: −44 and −60). A criterion built on the closing would have been a different test, and choosing it now would be choosing it after the result. (b) On the same code the United States, where the rule was found, fails criterion 1 on its first half (1.43 → 1.21). Full tables, including closing costs of 0% and 25%, are in [`OOS_MARKETS.md`](OOS_MARKETS.md).
