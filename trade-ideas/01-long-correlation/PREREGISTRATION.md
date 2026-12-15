@@ -293,3 +293,22 @@ Two remarks written after the result, which change nothing to the verdict. (a) C
 * **Reported, not used to decide.** The number of alerts with and without the second condition, the number of large-loss episodes each rule is ON for, P&L per year over maximum drawdown, and the same with a threshold of 8 and of 12 vol points.
 * **Known weaknesses, stated now.** (a) No significance test: two markets, a handful of episodes each, a comparison of two backtests. (b) The 10-point threshold comes from the US and is applied as is to volatility indices of different level and method. (c) A rule that drops alerts can drop the one that mattered: one missed episode can undo the result, in either direction. (d) Same dependence between markets as in protocol 9.
 * One run, reported whatever it gives.
+
+### Protocol 10 — result
+Run on 2026-12-15, after the protocol commit and after the script was committed and checked on synthetic data; one run on the real series, the files of protocol 9.
+
+| Seller of 1M variance at the local volatility index | Alerts: trigger alone → with the condition | P&L per year: every day / trigger alone / with the condition | Max drawdown: every day / trigger alone / with the condition | Large-loss episodes the rule is ON for |
+|---|---|---|---|---|
+| Euro area, 1999–2026 | 84 → 55 | +28.8 / +25.5 / +28.7 | −142.4 / −43.5 / −39.7 | 21 → 16 of 23 |
+| India, 2008–2026 | 37 → 28 | +18.7 / +20.8 / +24.0 | −156.8 / −59.8 / −59.8 | 9 → 9 of 12 |
+
+| Criterion | Euro area | India |
+|---|---|---|
+| 1. P&L per year higher with the condition: whole sample, first half, second half | +25.5 → +28.7; +36.8 → +39.6; +14.0 → +17.6: yes | +20.8 → +24.0; +19.8 → +26.0; +21.8 → +21.9: yes |
+| 2. Drawdown not more than 10% deeper than with the trigger alone | −43.5 → −39.7: yes | −59.8 → −59.8: yes |
+
+**Retained in both markets: the second condition holds outside the United States, within the limits written above.** Dropping the alerts where the volatility index is more than 10 points above realized volatility removes about a third of the alerts, gives back the premium the trigger alone gave up (the euro-area seller keeps +28.7 of +28.8 a year) and leaves the drawdown unchanged or slightly better. The cost shows in the last column: in the euro area the rule is no longer ON during 5 of the 21 episodes it reacted to, without a deeper drawdown on this sample. The second half in India is a tie (+21.8 against +21.9).
+
+What this is and is not. It is a rule chosen on one market that did what it was expected to do on two others, on its first and only run. It is not a significance test, the two markets share their crises with the US, and protocol 9 did not retain the trigger itself on its second criterion: the second condition improves a rule whose own evidence remains the drawdown figures of protocol 9. Thresholds of 8 and 12 points, reported only, give the same picture ([`OOS_DOUBLE.md`](OOS_DOUBLE.md)).
+
+**Forward log.** From 2026-12-16 the rule with the second condition is logged in `forward_log_screen.csv` next to the trigger alone (columns `vix_minus_rv21`, `vix_spike_gap_trigger`, `vix_spike_gap_on`). That makes six rules in the forward test; the six results will be reported together.

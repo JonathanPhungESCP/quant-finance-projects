@@ -111,9 +111,13 @@ def build_screen(spx, oil, vix):
     v = vix.reindex(r.index).ffill(limit=5)
     trig = ((v >= v.rolling(21).max()) & (v >= 1.3 * v.rolling(21).mean())).where(v.rolling(21).mean().notna())
     spike = (trig.astype(float).rolling(10, min_periods=1).max() > 0).where(trig.notna())      # stays ON 10 trading days
+    gap = v - rv21.reindex(v.index)                                                             # protocol 10: the alert counts only if the VIX is at most 10 points above realized vol
+    trig2 = (trig.fillna(False).astype(bool) & (gap <= 10.0)).where(trig.notna() & gap.notna())
+    spike2 = (trig2.astype(float).rolling(10, min_periods=1).max() > 0).where(trig2.notna())
     out = pd.DataFrame({"rv21": rv21.round(4), "rv21_change_21d": rv_chg.round(4), "rv_percentile": p_rv.round(4), "rv_rising_on": (p_rv >= 0.80).astype(int),
                         "oil_return_21d": oil_ret.round(4), "oil_percentile": p_oil.round(4), "oil_down_on": (p_oil <= 0.20).astype(int),
-                        "vix": v, "vix_21d_average": v.rolling(21).mean().round(4), "vix_spike_trigger": trig.astype(float), "vix_spike_on": spike.astype(float)})
+                        "vix": v, "vix_21d_average": v.rolling(21).mean().round(4), "vix_spike_trigger": trig.astype(float), "vix_spike_on": spike.astype(float),
+                        "vix_minus_rv21": gap.round(4), "vix_spike_gap_trigger": trig2.astype(float), "vix_spike_gap_on": spike2.astype(float)})
     out.index.name = "date"
     return out.loc[START_SCREEN:].dropna(subset=["rv_percentile", "oil_percentile"])
 
