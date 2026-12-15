@@ -1,0 +1,3 @@
+h_vstoxx.txt OK 363485
+hbrbcpe.txt OK 688500
+BAA10Y.csv OK 169152
