@@ -164,3 +164,26 @@ Run on 2026-11-12, after the protocol commit, on the DSPX history published by C
 **Not retained.** Long dispersion struck at DSPX lost on average: -13.4 dispersion pts a year on the daily ladder, 27% of tranches positive, a loss in 11 calendar years out of 12. The only winning year is 2020 (+3.90 per tranche; +15.4 over the COVID window, when the seller of index variance lost 99.0). Its tranche P&L has a correlation of -0.65 with short index variance: on this measure long dispersion behaves like insurance, not like a premium.
 
 Two reservations. The average rises with the breadth of the realized basket (-2.08 with 50 names, -1.15 with 200), so the proxy basket explains part of the shortfall and the true figure for the DSPX basket is probably less negative; the sign is not established beyond doubt. And DSPX is a variance strike over 30 days, which includes the price of each stock's tails, whereas the COR3M figure of the README uses at-the-money volatilities over 3 months: the two do not measure the same trade. The verdict is recorded in the notebook's configuration (`DISP_REGISTERED`).
+
+## Protocol 7 — the seller's large losses: seeing them coming, or surviving them
+*Written on 2026-12-15, before computing any figure of this protocol.*
+
+**Why.** The seller of 1M index variance is paid on average and loses several years of premium in a crash. Protocol 5 tested one rule to stand aside and found that it only acts once the crash has started. This protocol asks the question three ways: can a signal warn of a large loss (A), does a sizing rule that predicts nothing limit it (B), and does long dispersion, which paid in the 2020 crash, work as a hedge (C).
+
+* **Trade.** Sell 1M S&P 500 variance at the VIX, one tranche a day, as in protocol 5. P&L of a tranche in vol points: (VIX² − realized variance over the next 21 trading days) / (2 × VIX).
+* **Large loss.** A tranche whose realized volatility over the next 21 trading days is at least 1.5 times the VIX at which it was sold.
+* **Ladders.** Tranches of 1/21 unit a day, each booked at its expiry. Drawdowns measured this way ignore the mark-to-market inside the life of a tranche and are therefore understated, equally for every variant.
+
+**A. Three warning signals**, fixed now, each read at the previous close, with percentiles on the signal's own past (expanding, minimum 504 days):
+  1. *Low VIX*: VIX at or below its 20th percentile.
+  2. *Credit*: the 21-day change in the Baa-minus-10-year spread (FRED BAA10Y) at or above its 80th percentile.
+  3. *Realized above implied*: the ratio of 5-day realized volatility to the VIX at or above its 80th percentile.
+
+  Sample: every day on which the three signals exist, to the last completed outcome. A signal is retained only if all three hold: (i) large losses are at least 1.5 times as frequent on its ON days as on all days; (ii) counted by episode (a new episode after 21 trading days OFF), the share of episodes whose first day is followed by a large loss exceeds the daily base rate, one-sided binomial p ≤ 0.0167; (iii) the seller's average P&L is lower on ON days than on all days, time-shift test p ≤ 0.0167 (2,000 circular shifts of at least 252 days, seed 7). The 0.0167 bar is 5% divided by the three signals. Reported, not decisive: the ladder that sells nothing on ON days.
+
+**B. Sizing without prediction.** Each tranche is sized in proportion to the VIX at which it is sold, divided by the average VIX of the past (expanding, same minimum): smaller when volatility is low, which is when the worst tranches are sold. Retained only if annual P&L divided by maximum drawdown is higher than for constant size on the whole sample and on each of its two halves.
+
+**C. Long dispersion as a hedge.** One unit of the seller's tranche plus one unit of the long-dispersion tranche of protocol 6 (same definitions, 200-company basket, same days). Retained only if annual P&L divided by maximum drawdown is higher than for the seller alone on the whole sample and on each of its two halves.
+
+* **Known weaknesses, stated now.** (a) Every year of this sample has already been examined in the earlier protocols; nothing here is out of sample. For part C the average P&L of both legs is already known from protocol 6 (+1.46 and −1.15 per tranche), so only the drawdown comparison is new. (b) Large losses cluster in a handful of crises: episode counts will be small. (c) No costs; VIX² and DSPX are not executable strikes. (d) Three signals, two rules: five chances to find something.
+* One run, reported whatever it gives. Verdicts will be recorded in the notebook's configuration.
