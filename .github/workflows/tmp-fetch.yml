@@ -36,6 +36,17 @@ jobs:
           get(["https://cdn-api.cboe.com/api/global/us_indices/daily_prices/DSPX_History.csv"], "DSPX_History.csv")
           get(["https://fred.stlouisfed.org/graph/fredgraph.csv?id=BAA10Y", "https://fred.stlouisfed.org/data/BAA10Y.txt",
                "https://alfred.stlouisfed.org/graph/alfredgraph.csv?id=BAA10Y"], "BAA10Y.csv")
+          get(["https://cdn.cboe.com/api/global/us_indices/daily_prices/VIX_History.csv", "https://cdn-api.cboe.com/api/global/us_indices/daily_prices/VIX_History.csv"], "VIX_History.csv")
+          for k in range(4):
+              try:
+                  v = yf.download("^VIX", start="1990-01-01", auto_adjust=True, progress=False)["Close"]
+                  v = v.iloc[:, 0] if hasattr(v, "columns") else v
+                  if v.notna().sum() > 5000:
+                      v.index = pd.to_datetime(v.index).tz_localize(None); v.to_csv("yahoo_vix.csv"); log.append(f"yahoo_vix OK {int(v.notna().sum())}"); break
+                  log.append(f"yahoo_vix attempt {k} only {int(v.notna().sum())} values")
+              except Exception as e:
+                  log.append("yahoo_vix ERR " + repr(e)[:150])
+              time.sleep(8)
           try:
               d = yf.download(["^GSPC", "^VIX"], start="1990-01-01", auto_adjust=True, progress=False)["Close"]
               d.index = pd.to_datetime(d.index).tz_localize(None)
