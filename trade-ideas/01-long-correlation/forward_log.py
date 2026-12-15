@@ -1,4 +1,5 @@
-"""Forward test of the 'flat or inverted VIX term structure' lead (see PREREGISTRATION.md, protocol 3).
+"""Forward test of the 'flat or inverted VIX term structure' lead (see PREREGISTRATION.md, protocol 3),
+and of the credit rule of protocol 8 (second log, forward_log_credit.csv).
 
 Each run appends the trading days not yet logged to forward_log.csv: VIX, VIX3M, their ratio, the past-only
 expanding percentile of the ratio (minimum 504 days, history from Yahoo since 2006) and whether the rule is ON
@@ -50,6 +51,38 @@ def append(new, path=LOG):
     return len(add)
 
 
+# --- credit rule (PREREGISTRATION.md, protocol 8) -----------------------------------------------------------
+LOG_CREDIT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "forward_log_credit.csv")
+START_CREDIT = "2026-12-16"
+CREDIT_URL = "https://fred.stlouisfed.org/graph/fredgraph.csv?id=BAA10Y"
+
+
+def fetch_credit(retries=4):
+    """Baa-minus-10-year spread from FRED (history from 1986). FRED publishes with a lag of a day or two."""
+    import time
+    import urllib.request
+    err = None
+    for _ in range(retries):
+        try:
+            with urllib.request.urlopen(CREDIT_URL, timeout=60) as r:
+                c = pd.read_csv(io.StringIO(r.read().decode()), index_col=0, parse_dates=True)
+            s = pd.to_numeric(c.iloc[:, 0], errors="coerce").dropna()
+            return s[~s.index.duplicated()].sort_index()
+        except Exception as e:                                    # FRED times out now and then
+            err = e
+            time.sleep(10)
+    raise RuntimeError(f"FRED unavailable: {err!r}")
+
+
+def build_credit(spread):
+    chg = spread.diff(21).dropna()
+    pct = chg.expanding(min_periods=MIN_HISTORY).rank(pct=True)
+    out = pd.DataFrame({"baa10y": spread.reindex(chg.index), "change_21d": chg.round(4), "percentile": pct.round(4),
+                        "signal_on": (pct >= 0.80).astype(int)})
+    out.index.name = "date"
+    return out.loc[START_CREDIT:].dropna(subset=["percentile"])
+
+
 if __name__ == "__main__":
     today = pd.Timestamp.now(tz="America/New_York")
     table = build(*fetch())
@@ -57,4 +90,10 @@ if __name__ == "__main__":
         table = table.loc[table.index < today.normalize().tz_localize(None)]
     n = append(table)
     print(f"{n} day(s) added; last logged: {table.index[-1].date() if len(table) else 'none'}")
+    try:
+        credit = build_credit(fetch_credit())
+        m = append(credit, LOG_CREDIT)
+        print(f"credit rule: {m} day(s) added; last logged: {credit.index[-1].date() if len(credit) else 'none'}")
+    except Exception as e:                                        # never block the term-structure log
+        print("credit rule not logged today:", e)
     sys.exit(0)

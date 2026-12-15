@@ -34,8 +34,10 @@ The buyer of correlation still pays on average, but most of the cost shown by th
 
 {{LOSS_FIG}}
 
+{{EUCR_MD}}
+
 ## 5. What is not established
-* **When the seller should stand aside.** The term-structure rule of section 1 meets {{SELL_NMET}} of the 4 criteria fixed in advance (time-shift p = {{SELL_P}} for a 5% bar) and was found on the same years. It is not validated. It is logged every trading day in `forward_log.csv` and will be judged once on new data.
+* **When the seller should stand aside.** The term-structure rule of section 1 meets {{SELL_NMET}} of the 4 criteria fixed in advance (time-shift p = {{SELL_P}} for a 5% bar) and was found on the same years. It is not validated. It is logged every trading day in `forward_log.csv` and will be judged once on new data. The credit rule of section 4 is logged the same way in `forward_log_credit.csv`.
 * **Timing rules for the buyer.** Several were tested, including a search over 242 candidates with a holdout and a test on the euro area; none is retained. Protocols, written before each run, and results are in [`PREREGISTRATION.md`](PREREGISTRATION.md).
 * **An executable long-dispersion backtest.** Section 3 uses an index as the strike. A tradable version needs the history of single-stock implied volatilities, name by name, which is not public.
 
