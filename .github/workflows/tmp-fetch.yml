@@ -1,0 +1,47 @@
+name: Fetch public series (temporary)
+
+on:
+  push:
+    branches: [credit-rule-euro]
+    paths: [".github/workflows/tmp-fetch.yml"]
+
+permissions:
+  contents: write
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install requests
+      - run: |
+          mkdir -p _tmp_data && cd _tmp_data
+          python - <<'PY'
+          import time, requests
+          log = []
+          def get(url, name, uas=("Python-urllib/3.12", "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36")):
+              for k in range(3):
+                  for ua in uas:
+                      try:
+                          r = requests.get(url, headers={"User-Agent": ua}, timeout=60)
+                          if r.status_code == 200 and len(r.content) > 2000 and b"<html" not in r.content[:300].lower():
+                              open(name, "wb").write(r.content); log.append(f"{name} OK {len(r.content)}"); return
+                          log.append(f"{name} status {r.status_code} len {len(r.content)}")
+                      except Exception as e:
+                          log.append(f"{name} ERR {repr(e)[:120]}")
+                  time.sleep(5)
+          get("https://www.stoxx.com/document/Indices/Current/HistoricalData/h_vstoxx.txt", "h_vstoxx.txt")
+          get("https://www.stoxx.com/document/Indices/Current/HistoricalData/hbrbcpe.txt", "hbrbcpe.txt")
+          get("https://fred.stlouisfed.org/graph/fredgraph.csv?id=BAA10Y", "BAA10Y.csv")
+          open("fetch_log.txt", "w").write("\n".join(log)); print("\n".join(log))
+          PY
+      - name: Commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add _tmp_data
+          git commit -m "Temporary: public series for the protocol 8 run"
+          git push
