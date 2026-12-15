@@ -220,3 +220,18 @@ Run on 2026-12-15, after the protocol commit, on Yahoo, FRED and Cboe data cut a
 * One run, reported whatever it gives; the verdict will be recorded in the notebook's configuration.
 
 **Forward log.** Whatever the result, the rule is logged from 2026-12-16 in `forward_log_credit.csv` (date, spread, 21-day change, percentile, rule state), next to the term-structure rule of protocol 3 and never rewritten. At the evaluation date of protocol 3, P&L per year over maximum drawdown of the US seller of 1M variance will be computed with and without the rule on the forward days only, once.
+
+### Protocol 8 — result
+Run on 2026-12-15, after the protocol commit, on the public STOXX files and FRED's BAA10Y. Sample 1999-01-05 to 2016-01-14, 4,334 days; rule ON 959 days in 43 episodes. A second execution with the same data and seed, made only to add one sentence to the generated paragraph, returned identical figures.
+
+| Seller of 1M variance at the VSTOXX | P&L per year | Max drawdown | P&L per year / max drawdown | First half | Second half |
+|---|---|---|---|---|---|
+| Every day | +31.7 | -87.6 | 0.36 | 1.22 | 0.25 |
+| Standing aside when credit spreads widen | +28.6 | -33.9 | 0.85 | 2.70 | 0.51 |
+
+| Criterion | Result | Met? |
+|---|---|---|
+| 1. Ratio higher on the whole sample and on both halves | 0.36 → 0.85; 1.22 → 2.70; 0.25 → 0.51 | yes |
+| 2. Seller's P&L per tranche lower on those days, time-shift p ≤ 0.05 | +1.16 vs +2.62, p = 0.057 | **no** |
+
+**Not retained.** The rule cuts the drawdown by more than half and improves the ratio on the whole sample and on both halves, and large losses follow 7.1% of its days against 3.6% of all days. But the second criterion is missed (p = 0.057), and the rule was "both". As in protocol 5, no other seed or number of draws was tried. It is the strongest lead of this study, with the limits written in the protocol: a US credit series on a European index, and crises that fall on the same dates as in the US sample. The verdict is recorded in the notebook's configuration (`EUCR_REGISTERED`). The forward log of the rule starts on 2026-12-16.

@@ -119,8 +119,22 @@ Every year of this sample had already been examined in the earlier tests: none o
 
 ![Large losses](figures/08_large_losses.png)
 
+**The credit rule on another market** (protocol 8, written before the run). In the US figures above, selling nothing on days when credit spreads were widening looked better than selling every day; that was a reported figure on years already examined, not a test. The same rule, unchanged, is applied here to the seller of 1M EURO STOXX 50 variance at the VSTOXX, 1999-01-05 to 2016-01-14 (4,334 days; rule ON 959 days in 43 episodes; sample split at 2007-07-09).
+
+| Seller of 1M variance at the VSTOXX | P&L per year | Max drawdown | Worst tranche | P&L per year / max drawdown | First half | Second half |
+|---|---|---|---|---|---|---|
+| Every day | +31.7 | -87.6 | -84.7 | 0.36 | 1.22 | 0.25 |
+| **Standing aside when credit spreads widen** | +28.6 | -33.9 | -48.1 | 0.85 | 2.70 | 0.51 |
+
+| Criterion fixed in advance | Result | Met? |
+|---|---|---|
+| P&L per year / max drawdown higher on the whole sample and on both halves | 0.36 → 0.85; 1.22 → 2.70; 0.25 → 0.51 | yes |
+| Seller's P&L per tranche lower on those days than on all days (time-shift test) | +1.16 vs +2.62, p = 0.057 | **no** |
+
+**Not retained.** The ratio improves on the whole sample and on both halves, but the time-shift test misses its 5% bar (p = 0.057): the rule fails as written. It is the strongest lead of this page, and no more than a lead. Large losses followed 7.1% of those days against 3.6% of all days. The signal is the US Baa spread, not a European one, and European crises fall on the same dates as US ones: a different market, not an independent sample. The rule is logged every trading day from 2026-12-16 in `forward_log_credit.csv` and will be judged once on new data.
+
 ## 5. What is not established
-* **When the seller should stand aside.** The term-structure rule of section 1 meets 3 of the 4 criteria fixed in advance (time-shift p = 0.051 for a 5% bar) and was found on the same years. It is not validated. It is logged every trading day in `forward_log.csv` and will be judged once on new data.
+* **When the seller should stand aside.** The term-structure rule of section 1 meets 3 of the 4 criteria fixed in advance (time-shift p = 0.051 for a 5% bar) and was found on the same years. It is not validated. It is logged every trading day in `forward_log.csv` and will be judged once on new data. The credit rule of section 4 is logged the same way in `forward_log_credit.csv`.
 * **Timing rules for the buyer.** Several were tested, including a search over 242 candidates with a holdout and a test on the euro area; none is retained. Protocols, written before each run, and results are in [`PREREGISTRATION.md`](PREREGISTRATION.md).
 * **An executable long-dispersion backtest.** Section 3 uses an index as the strike. A tradable version needs the history of single-stock implied volatilities, name by name, which is not public.
 
@@ -147,6 +161,6 @@ Every year of this sample had already been examined in the earlier tests: none o
 
 **4. Long dispersion, the seller's side of correlation, lost on average.** Struck at the Cboe Dispersion Index over 2014–2025, it returned -1.15 dispersion pts per tranche (95% interval -1.93 to -0.24), -13.4 a year with a maximum drawdown of -152.0. It lost in 11 years out of 12 and paid in a crash: closer to insurance than to a premium. The index is back-tested before 2023, is not an executable price, and the realized basket is a proxy.
 
-**5. Large losses: no signal warned of them.** A large loss (realized volatility at 1.5 times the VIX sold) followed 2.7% of days. None of the three signals fixed in advance passes its criteria. Sizing each tranche by the VIX takes P&L per year over maximum drawdown from 0.19 to 0.17, without holding on both halves of the sample: not retained. Adding long dispersion as a hedge takes it from 0.10 to 0.03, without holding on both halves: not retained.
+**5. Large losses: no signal warned of them.** A large loss (realized volatility at 1.5 times the VIX sold) followed 2.7% of days. None of the three signals fixed in advance passes its criteria. Sizing each tranche by the VIX takes P&L per year over maximum drawdown from 0.19 to 0.17, without holding on both halves of the sample: not retained. Adding long dispersion as a hedge takes it from 0.10 to 0.03, without holding on both halves: not retained. One lead came out of it, standing aside while credit spreads widen: tested once on the euro area, it takes the same ratio from 0.36 to 0.85 on the whole sample and on both halves, but misses the significance bar (p = 0.057 for 5%): not retained, and logged day by day to be judged on new data.
 
 **6. What I would do.** Treat short index variance as a premium to be sized on its worst drawdown, not on its average gain; use point-in-time baskets for any correlation backtest; and keep the term-structure rule as a candidate until the forward test is in.
