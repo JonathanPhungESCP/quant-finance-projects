@@ -205,3 +205,18 @@ Run on 2026-12-15, after the protocol commit, on Yahoo, FRED and Cboe data cut a
 | C. Seller plus long dispersion | +3.7 | -124.9 | 0.03 | 0.02 | 0.81 | **no** |
 
 **Nothing is retained.** A: credit-spread widening and realized-above-implied do coincide with more large losses and with a lower P&L for the seller, but almost none of their episodes begins before a large loss (2 of 90, 3 of 110): they are ON during a crisis, not ahead of it. Selling nothing on their ON days would have raised P&L per year over maximum drawdown from 0.19 to 0.30, a figure reported but not part of the criteria, and found on years already examined. Low VIX warns of nothing. B: sizing by the VIX makes the seller larger exactly when a crisis is under way and deepens the drawdown. C: long dispersion cuts the drawdown from -162.6 to -124.9 but costs four fifths of the premium. The verdicts are recorded in the notebook's configuration (`LOSS_REGISTERED`).
+
+## Protocol 8 — the credit rule on another market, and in the forward log
+*Written on 2026-12-15, before downloading the euro-area files for this purpose or computing any figure of this protocol.*
+
+**Why.** Protocol 7 retained nothing, but one reported figure stood out: selling no variance on days when credit spreads were widening took the US seller's P&L per year over maximum drawdown from 0.19 to 0.30. That figure was not a criterion and came from years already examined. This protocol tests the same rule, unchanged, where it was not found.
+
+* **Trade.** Sell 1M EURO STOXX 50 variance at the VSTOXX, one tranche of 1/21 unit a day, booked at expiry. P&L of a tranche in vol points: (VSTOXX² − realized variance over the next 21 trading days) / (2 × VSTOXX). Public STOXX files, 1999 to early 2016.
+* **Rule.** No sale on a day when, at the previous US close, the 21-day change in the Baa-minus-10-year spread (FRED BAA10Y) was at or above the 80th percentile of its own past (expanding, history from 1986, minimum 504 days). The signal series, threshold and lag are those of protocol 7; only the market traded changes.
+* **Sample.** Every day with a VSTOXX value, a EURO STOXX 50 price and a completed 21-day outcome. Taken whole, split in two halves by number of days.
+* **Decision.** The rule is retained only if both hold: (1) P&L per year over maximum drawdown is higher with the rule than without, on the whole sample and on each half; (2) the seller's average P&L per tranche is lower on the days the rule stands aside than on all days, time-shift test p ≤ 0.05 (2,000 circular shifts of at least 252 days, seed 7).
+* **Reported, not used to decide.** How often large losses (realized volatility at 1.5 times the VSTOXX) follow those days, and the number of episodes.
+* **Known weaknesses, stated now.** (a) The signal is a US credit spread applied to a European index: it is the same series as in protocol 7, not a European one. (b) European and US crises fall on the same dates (2000–2002, 2008, 2011), so this is a different market but not an independent sample. (c) The years 2000–2016 were already used in protocol 4 for another rule. (d) VSTOXX² is not an executable strike; no costs; drawdowns on tranches booked at expiry are understated.
+* One run, reported whatever it gives; the verdict will be recorded in the notebook's configuration.
+
+**Forward log.** Whatever the result, the rule is logged from 2026-12-16 in `forward_log_credit.csv` (date, spread, 21-day change, percentile, rule state), next to the term-structure rule of protocol 3 and never rewritten. At the evaluation date of protocol 3, P&L per year over maximum drawdown of the US seller of 1M variance will be computed with and without the rule on the forward days only, once.
