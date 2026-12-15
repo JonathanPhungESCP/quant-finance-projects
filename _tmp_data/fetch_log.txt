@@ -1,6 +1,0 @@
-DSPX_History.csv OK 65968 https://cdn-api.cboe.com/api/global/us_indices/daily_prices/DSPX_History.csv Mozilla/5.0 
-BAA10Y.csv ERR ReadTimeout(ReadTimeoutError("HTTPSConnectionPool(host='fred.stlouisfed.org', port=443): Read timed out. (read timeout=4 https://fred.stlouisfed.org/graph/fredgraph.csv?id=BAA10Y Mozilla/5.0 
-BAA10Y.csv OK 169152 https://fred.stlouisfed.org/graph/fredgraph.csv?id=BAA10Y Python-urlli
-VIX_History.csv OK 475930 https://cdn.cboe.com/api/global/us_indices/daily_prices/VIX_History.csv Mozilla/5.0 
-yahoo_vix OK 9309
-yahoo OK 9309 2026-12-14

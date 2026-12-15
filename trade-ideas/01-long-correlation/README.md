@@ -84,18 +84,53 @@ Long dispersion is the seller's side of correlation: long single-stock variance,
 
 ![Long dispersion](figures/07_long_dispersion.png)
 
-## 4. What is not established
+## 4. The seller's large losses: warning, sizing, hedge
+A **large loss** is a tranche whose realized volatility over the next 21 trading days reaches 1.5 times the VIX at which it was sold. From 1992-01-30 to 2026-10-12 (8,736 days) that happened on 2.7% of days, grouped in 18 episodes. Protocol 7, written before the run, asks three things.
+
+**A. Can a signal warn of it?** Three signals fixed in advance, read the day before.
+
+| Signal | Days ON / episodes | Large losses: ON days vs all days | Episodes followed by a large loss | Seller's P&L per tranche: ON days vs all days | Retained? |
+|---|---|---|---|---|---|
+| Low VIX | 1,946 / 31 | 3.2% vs 2.7% (1.20×) | 0 of 31 (p = 1.000) | +2.00 vs +2.55 (p = 0.229) | **no** |
+| Credit spread widening | 1,655 / 90 | 5.4% vs 2.7% (2.02×) | 2 of 90 (p = 0.700) | +0.82 vs +2.55 (p = 0.022) | **no** |
+| Realized above implied | 2,089 / 110 | 4.0% vs 2.7% (1.49×) | 3 of 110 (p = 0.571) | +1.51 vs +2.55 (p = 0.012) | **no** |
+
+A signal is retained only if large losses are at least 1.5× as frequent on its ON days and both p-values are at or below 0.0167 (5% shared between three signals). **None is retained.** Credit spread widening does coincide with more large losses (2.02×), but only 2 of its 90 episodes begin before one: it is ON during the crisis, not ahead of it. Selling nothing on ON days gives, in P&L per year / maximum drawdown: Low VIX 0.16, Credit spread widening 0.30, Realized above implied 0.30 (selling every day: 0.19).
+
+**B. Does sizing limit it, without predicting anything?** Each tranche is sized by the VIX at which it is sold over the average VIX of the past, so the seller is smaller when volatility is low (size between 0.47 and 4.31). Sample split in two at 2009-06-02.
+
+| Seller of 1M variance | P&L per year | Max drawdown | Worst tranche | P&L per year / max drawdown | First half | Second half |
+|---|---|---|---|---|---|---|
+| Constant size | +30.6 | -162.6 | -252.2 | 0.19 | 0.30 | 0.16 |
+| **Sized by the VIX** | +33.6 | -200.0 | -213.3 | 0.17 | 0.19 | 0.15 |
+
+**Not retained**: the ratio is not higher on the whole sample and on both halves.
+
+**C. Does long dispersion hedge it?** One unit of the seller's tranche plus one unit of the long-dispersion tranche of section 3, 2014-06-19 to 2025-12-01, split at 2020-03-11. The hedge costs carry: the average per tranche goes from +1.46 to +0.31.
+
+| | P&L per year | Max drawdown | Worst tranche | P&L per year / max drawdown | First half | Second half |
+|---|---|---|---|---|---|---|
+| Seller alone | +17.1 | -162.6 | -252.2 | 0.10 | 0.85 | 1.02 |
+| **Seller plus long dispersion** | +3.7 | -124.9 | -219.2 | 0.03 | 0.02 | 0.81 |
+
+**Not retained**: the ratio is not higher on the whole sample and on both halves.
+
+Every year of this sample had already been examined in the earlier tests: none of this is out of sample. Drawdowns are measured on tranches booked at expiry, which understates them for every variant, and no cost is modelled.
+
+![Large losses](figures/08_large_losses.png)
+
+## 5. What is not established
 * **When the seller should stand aside.** The term-structure rule of section 1 meets 3 of the 4 criteria fixed in advance (time-shift p = 0.051 for a 5% bar) and was found on the same years. It is not validated. It is logged every trading day in `forward_log.csv` and will be judged once on new data.
 * **Timing rules for the buyer.** Several were tested, including a search over 242 candidates with a holdout and a test on the euro area; none is retained. Protocols, written before each run, and results are in [`PREREGISTRATION.md`](PREREGISTRATION.md).
 * **An executable long-dispersion backtest.** Section 3 uses an index as the strike. A tradable version needs the history of single-stock implied volatilities, name by name, which is not public.
 
-## 5. Structure and risks
+## 6. Structure and risks
 * **Trade:** short 1M S&P 500 variance (variance swap, or delta-hedged straddles as a proxy), rolled as a daily ladder.
 * **Sizing:** on the loss, not on the average gain. Per unit of vega notional, the every-day seller's maximum drawdown was -173.8 vol pts and its worst single tranche -252.2 vol pts, against +21.2 a year of premium.
 * **Main risk:** a crash arrives while the book is short. The worst tranche was sold before the VIX curve inverted, so the rule of section 1 does not avoid the first hit; it only stops the selling that follows.
 * **Other risks:** losses are marked long before expiry; a real variance strike trades below VIX² on the bid; margin calls can force an exit at the worst time.
 
-## 6. Method and limitations
+## 7. Method and limitations
 * **Variance P&L:** (realized variance over the next 21 trading days − VIX²) / (2 × VIX), in vol points per unit of vega notional; zero-mean realized variance, 252-day annualization. VIX² stands in for the variance strike, with no convexity adjustment, no bid-offer and no costs.
 * **Correlation P&L:** realized correlation of the basket over the next 63 trading days minus COR3M. COR3M is an index, not an executable price.
 * **Dispersion P&L:** (realized dispersion² − DSPX²) / (2 × DSPX), where realized dispersion² is the cap-weighted average of the stocks' realized variances minus the realized variance of the index over the next 21 trading days. DSPX is back-tested before September 2023.
@@ -103,7 +138,7 @@ Long dispersion is the seller's side of correlation: long single-stock variance,
 * **Seller's test:** the rule to stand aside was found on the same years, so its backtest is in-sample. The protocol allowed one run; its verdict is fixed in the notebook's configuration and later runs report next to it.
 * **Sample size:** crises are few. Every figure that depends on them rests on a handful of episodes.
 
-## 7. Conclusion
+## 8. Conclusion
 **1. The premium is on the seller's side.** Selling 1M S&P 500 variance at the VIX every day earned +21.2 vol pts a year since 2008. The price is the crash: a maximum drawdown of -173.8 vol pts.
 
 **2. Survivorship bias hides the real cost of correlation.** Realized correlation averages 38.2 with the largest companies of each day, against 19.9 with today's names applied to the past. Buying correlation on any day then costs 4.2 pts per trade instead of 21.5.
@@ -112,4 +147,6 @@ Long dispersion is the seller's side of correlation: long single-stock variance,
 
 **4. Long dispersion, the seller's side of correlation, lost on average.** Struck at the Cboe Dispersion Index over 2014–2025, it returned -1.15 dispersion pts per tranche (95% interval -1.93 to -0.24), -13.4 a year with a maximum drawdown of -152.0. It lost in 11 years out of 12 and paid in a crash: closer to insurance than to a premium. The index is back-tested before 2023, is not an executable price, and the realized basket is a proxy.
 
-**5. What I would do.** Treat short index variance as a premium to be sized on its worst drawdown, not on its average gain; use point-in-time baskets for any correlation backtest; and keep the term-structure rule as a candidate until the forward test is in.
+**5. Large losses: no signal warned of them.** A large loss (realized volatility at 1.5 times the VIX sold) followed 2.7% of days. None of the three signals fixed in advance passes its criteria. Sizing each tranche by the VIX takes P&L per year over maximum drawdown from 0.19 to 0.17, without holding on both halves of the sample: not retained. Adding long dispersion as a hedge takes it from 0.10 to 0.03, without holding on both halves: not retained.
+
+**6. What I would do.** Treat short index variance as a premium to be sized on its worst drawdown, not on its average gain; use point-in-time baskets for any correlation backtest; and keep the term-structure rule as a candidate until the forward test is in.

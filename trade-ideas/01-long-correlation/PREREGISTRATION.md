@@ -187,3 +187,21 @@ Two reservations. The average rises with the breadth of the realized basket (-2.
 
 * **Known weaknesses, stated now.** (a) Every year of this sample has already been examined in the earlier protocols; nothing here is out of sample. For part C the average P&L of both legs is already known from protocol 6 (+1.46 and −1.15 per tranche), so only the drawdown comparison is new. (b) Large losses cluster in a handful of crises: episode counts will be small. (c) No costs; VIX² and DSPX are not executable strikes. (d) Three signals, two rules: five chances to find something.
 * One run, reported whatever it gives. Verdicts will be recorded in the notebook's configuration.
+
+### Protocol 7 — result
+Run on 2026-12-15, after the protocol commit, on Yahoo, FRED and Cboe data cut at 2026-11-10 (the date of the published levels) and the CRSP file to 2025-12-31. Sample 1992-01-30 to 2026-10-12, 8,736 days. A first attempt stopped before computing anything, because the VIX download had come back empty; a second execution with the same data and seed, made only to add one sentence to the generated paragraph, returned identical figures. Large losses: 235 days (2.7%), in 18 episodes.
+
+| A. Signal | Large losses, ON days vs all days | Episodes followed by a large loss | Seller's P&L per tranche, ON vs all | Retained? |
+|---|---|---|---|---|
+| Low VIX | 3.2% vs 2.7% (1.20×) | 0 of 31 (p = 1.000) | +2.00 vs +2.55 (p = 0.229) | **no** |
+| Credit spread widening | 5.4% vs 2.7% (2.02×) | 2 of 90 (p = 0.700) | +0.82 vs +2.55 (p = 0.022) | **no** |
+| Realized above implied | 4.0% vs 2.7% (1.49×) | 3 of 110 (p = 0.571) | +1.51 vs +2.55 (p = 0.012) | **no** |
+
+| | P&L per year | Max drawdown | P&L per year / max drawdown | First half | Second half | Retained? |
+|---|---|---|---|---|---|---|
+| B. Constant size | +30.6 | -162.6 | 0.19 | 0.30 | 0.16 | |
+| B. Sized by the VIX | +33.6 | -200.0 | 0.17 | 0.19 | 0.15 | **no** |
+| C. Seller alone (2014–2025) | +17.1 | -162.6 | 0.10 | 0.85 | 1.02 | |
+| C. Seller plus long dispersion | +3.7 | -124.9 | 0.03 | 0.02 | 0.81 | **no** |
+
+**Nothing is retained.** A: credit-spread widening and realized-above-implied do coincide with more large losses and with a lower P&L for the seller, but almost none of their episodes begins before a large loss (2 of 90, 3 of 110): they are ON during a crisis, not ahead of it. Selling nothing on their ON days would have raised P&L per year over maximum drawdown from 0.19 to 0.30, a figure reported but not part of the criteria, and found on years already examined. Low VIX warns of nothing. B: sizing by the VIX makes the seller larger exactly when a crisis is under way and deepens the drawdown. C: long dispersion cuts the drawdown from -162.6 to -124.9 but costs four fifths of the premium. The verdicts are recorded in the notebook's configuration (`LOSS_REGISTERED`).
