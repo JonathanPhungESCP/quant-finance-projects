@@ -49,6 +49,15 @@ FAMILY += [
     ("21-day realized vol very low", "rv21", "low"), ("VIX barely above realized vol", "vrp", "low"),
     ("S&P 500 within 1% of its 1-year high", "dd1", "flag_high"),
 ]
+# Third part, added on 2026-12-15 before its first run: how fast does a rule react once a loss episode has started?
+# It takes the rules above that limit the drawdown most, four "fast" triggers declared here, and one combination.
+REACT = ["Oil down over 21 days", "21-day realized vol rising", "10-year yield down over 21 days", "Credit spread widening over 21 days",
+         "5-day realized vol above the VIX", "VIX up over 5 days", "VIX3M/VIX low"]
+FAST_HOLD = 10        # a fast trigger keeps the rule ON for 10 trading days
+FAST = ["VIX above VIX3M", "VIX up 20% in 2 days", "S&P 500 down 4% in 3 days", "VIX at a 21-day high, 30% above its 21-day average"]
+COMBO = ("Any of the four rules of the forward log", ["VIX3M/VIX low", "Credit spread widening over 21 days", "21-day realized vol rising", "Oil down over 21 days"])
+CLOSE_COST = 0.10     # closing a tranche early: the remaining variance is bought back 10% above the VIX
+
 YAHOO_EXTRA = {"^TNX": "tnx", "DX-Y.NYB": "dxy", "JPY=X": "jpy", "CL=F": "oil", "GC=F": "gold", "^RUT": "rut", "^HSI": "hsi", "^GDAXI": "dax", "^N225": "nik", "^VXN": "vxn"}
 
 # What happened in each loss episode, keyed by the date of its first losing tranche. These labels are the author's own
@@ -149,7 +158,48 @@ def load(raw):
                 X[k] = f()
             except KeyError:
                 pass
+    X["_vix3m"], X["_spx"] = vix3m, spx.reindex(r.index)
     return r, vix, X
+
+
+def marked_ladder(r, vix, off, close_out=False, cost=0.0, n=HV):
+    """Seller's ladder marked every day (realized variance so far plus VIX² for the remaining days), as in the notebook.
+    off: True on days with no sale. close_out: open tranches are closed on the first OFF day, at (VIX x (1 + cost))²."""
+    ok = (off.notna() & vix.notna()).values
+    ent = ok & ~off.fillna(True).astype(bool).values
+    offb = off.fillna(False).astype(bool).values
+    K, V2 = (vix ** 2).values, (vix ** 2).ffill().values
+    c2 = np.r_[0.0, np.cumsum((r.values ** 2) * 252 * 1e4)]
+    T = len(r); live, lock = np.zeros(T), np.zeros(T)
+    for i in np.flatnonzero(ent):
+        m = min(n, T - 1 - i)
+        if m < 1:
+            continue
+        e = np.arange(1, m + 1); part = (c2[i + 1 + e] - c2[i + 1]) / n
+        val = (K[i] - (part + (1 - e / n) * V2[i + e])) / (2 * np.sqrt(K[i])) / n
+        stop = np.flatnonzero(offb[i + 1: i + m]) if close_out else []
+        if len(stop):
+            j = int(stop[0])
+            closed = (K[i] - (part[j] + (1 - e[j] / n) * V2[i + e[j]] * (1 + cost) ** 2)) / (2 * np.sqrt(K[i])) / n
+            live[i + 1: i + 1 + j] += val[:j]; lock[i + 1 + j] += closed
+        elif m == n:
+            live[i + 1: i + n] += val[:-1]; lock[i + n] += val[-1]
+        else:
+            live[i + 1: i + 1 + m] += val
+    st = int(np.flatnonzero(ok)[0]) if ok.any() else 0
+    cum = pd.Series((live + np.cumsum(lock))[st:], index=r.index[st:])
+    d = cum.diff().dropna(); dd = cum - cum.cummax().clip(lower=0)
+    return float(d.mean() * 252), float(dd.min())
+
+
+def fast_signals(r, vix, vix3m, spx):
+    hold = lambda f: (f.astype(float).rolling(FAST_HOLD, min_periods=1).max() > 0).where(f.notna())
+    lr3 = np.log(spx).diff(3).reindex(r.index)
+    out = {"VIX above VIX3M": (vix > vix3m).where(vix.notna() & vix3m.notna()),
+           "VIX up 20% in 2 days": hold((vix / vix.shift(2) - 1 >= 0.20).where(vix.shift(2).notna())),
+           "S&P 500 down 4% in 3 days": hold((lr3 <= -0.04).where(lr3.notna())),
+           "VIX at a 21-day high, 30% above its 21-day average": hold(((vix >= vix.rolling(21).max()) & (vix >= 1.3 * vix.rolling(21).mean())).where(vix.rolling(21).mean().notna()))}
+    return {k: v.shift(1) for k, v in out.items()}                     # read at the previous close
 
 
 def pctl(x):
@@ -227,6 +277,45 @@ def run(raw):
                     "dd0": a0[1], "dd1": a1[1], "r0": a0[2], "r1": a1[2],
                     "h1": (rat(ys[ys.index < half]), rat(ys.where(~o, 0.0)[ys.index < half])),
                     "h2": (rat(ys[ys.index >= half]), rat(ys.where(~o, 0.0)[ys.index >= half]))})
+    # ---- 3. reaction time
+    rules = {k: sig[k] for k in REACT if k in sig}
+    rules.update(fast_signals(r, vix, X["_vix3m"], X["_spx"]))
+    parts = [sig[k] for k in COMBO[1] if k in sig]
+    if len(parts) == len(COMBO[1]):
+        allok = pd.concat(parts, axis=1).notna().all(axis=1)
+        rules[COMBO[0]] = (pd.concat(parts, axis=1).fillna(False).astype(bool).any(axis=1)).where(allok)
+    vprev = vix.shift(1)
+    abnormal = (r.abs() >= 2 * vprev / 100 / np.sqrt(252))              # a daily move twice what the VIX implied
+    react = []
+    for lab, sg in rules.items():
+        s_ = sg.reindex(y.index); okk = s_.notna()
+        if okk.sum() < 1500:
+            continue
+        ys, bs, o = y[okk], big[okk], s_[okk].astype(bool)
+        lags, caught = [], 0
+        eps = episodes(bs)
+        for s0, e0 in eps:
+            w0, w1 = ys.index[s0], ys.index[e0]
+            end = r.index[min(len(r) - 1, r.index.get_loc(w1) + HV)]
+            ab = abnormal.loc[w0:end]; ab = ab[ab].index
+            if not len(ab):
+                continue
+            t0 = ab[0]                                                   # first abnormal day of the episode
+            lo_ = r.index[max(0, r.index.get_loc(t0) - 5)]
+            on_ = o.loc[lo_:end]; on_ = on_[on_].index
+            if len(on_):
+                caught += 1; lags.append(int(r.index.get_loc(on_[0]) - r.index.get_loc(t0)))
+        off = s_.where(okk)
+        never = off.where(off.isna(), False)
+        a0, d0 = marked_ladder(r, vix, never)
+        a1, d1 = marked_ladder(r, vix, off)
+        a2, d2 = marked_ladder(r, vix, off, close_out=True)
+        a3, d3 = marked_ladder(r, vix, off, close_out=True, cost=CLOSE_COST)
+        react.append({"rule": lab, "from": ys.index[0].year, "on": float(o.mean()), "episodes": len(eps), "caught": caught,
+                      "lag_median": float(np.median(lags)) if lags else np.nan, "lag_max": int(max(lags)) if lags else None,
+                      "avoided": float(ys[bs & o].sum() / ys[bs].sum()) if ys[bs].sum() != 0 else np.nan,
+                      "ann0": a0, "dd0": d0, "ann1": a1, "dd1": d1, "ann2": a2, "dd2": d2, "ann3": a3, "dd3": d3})
+    react = pd.DataFrame(react)
     from scipy import stats as st
     names = {"vix": "VIX", "vix_chg5": "VIX, 5-day change", "ts": "VIX3M/VIX", "vvix": "VVIX", "skew": "SKEW", "cs": "Credit spread", "cs_chg21": "Credit spread, 21-day change",
              "cs_chg5": "Credit spread, 5-day change", "ret21": "S&P 500, 21-day return", "ret63": "S&P 500, 63-day return", "dd1": "S&P 500 vs its 1-year high",
@@ -255,7 +344,7 @@ def run(raw):
                      "p": two(hi, lo, n), "median_missed": float(vm.median()) if len(vm) >= 5 else np.nan, "n_missed": len(vm),
                      "top20_missed": hm, "bottom20_missed": lm, "p_missed": two(hm, lm, len(vm)) if len(vm) >= 5 else np.nan})
     info_prof = pd.DataFrame(prof)
-    return ep, pd.DataFrame(out), {"profile": info_prof, "start": yy.index[0].date(), "end": yy.index[-1].date(), "days": len(yy), "base": float(bb.mean()),
+    return ep, pd.DataFrame(out), {"react": react, "profile": info_prof, "start": yy.index[0].date(), "end": yy.index[-1].date(), "days": len(yy), "base": float(bb.mean()),
                                    "loss_total": float(yy[bb].sum() / HV), "loss_avoided": float(yy[bb & on].sum() / HV),
                                    "on_share": float(on.mean()), "premium_given_up": float(yy[on & ~bb].sum() / HV)}
 
@@ -266,7 +355,8 @@ if __name__ == "__main__":
         fetch(a[1]); sys.exit(0)
     raw = ({f[:-4]: open(os.path.join(a[1], f)).read() for f in os.listdir(a[1]) if f.endswith(".csv")} if a[:1] == ["--data"] else fetch())
     ep, sc, info = run(raw)
-    prof = info.pop("profile")
+    prof = info.pop("profile"); react = info.pop("react")
+    react.to_csv(os.path.join(HERE, "exploration_reaction.csv"), index=False)
     prof.to_csv(os.path.join(HERE, "exploration_profile.csv"), index=False)
     sc.drop(columns=["h1", "h2"]).assign(h1_every=[h[0] for h in sc["h1"]], h1_rule=[h[1] for h in sc["h1"]],
                                          h2_every=[h[0] for h in sc["h2"]], h2_rule=[h[1] for h in sc["h2"]]).to_csv(os.path.join(HERE, "exploration_screen.csv"), index=False)
@@ -339,5 +429,23 @@ if __name__ == "__main__":
                                                         f"(ordinary days: {(q['usual_top'] if q['side_missed'] == 'high' else q['usual_bottom']):.0%})" for _, q in top.iterrows()) + ".",
           "* These are the conditions of a quiet market. They describe when the seller is exposed, not when the shock comes: the same conditions hold on a large share of ordinary days.",
           "* Part of this is selection: an episode is 'missed' when credit was calm, and calm credit goes with a calm equity market.", ""]
+    rr = react.assign(q=lambda d: d["ann3"] / d["dd3"].abs()).sort_values("q", ascending=False)
+    L += ["## 5. How fast does a rule react, and what does it save?", "",
+          "The aim here is different: not to see the shock coming, but to get out soon enough after it starts. A loss episode is taken to begin on its first abnormal day, "
+          "a daily move of the S&P 500 at least twice what the VIX implied the day before. The lag is the number of trading days between that day and the rule turning ON "
+          "(negative: the rule was already ON up to five days earlier). The ladder is marked every day. Three ways of using a rule: stop selling; stop selling and close the open tranches at the VIX; "
+          f"the same with the remaining variance bought back {CLOSE_COST:.0%} above the VIX, a rough allowance for the cost of getting out in a crash. "
+          f"The last four rules of the list are fast triggers that stay ON {FAST_HOLD} trading days.", "",
+          "| Rule | Since | ON | Episodes reacted to | Median lag (worst) | Large-loss P&L avoided | Max drawdown: every day | Stop selling | Stop and close | Stop and close, with cost | P&L per year: every day → stop and close, with cost |",
+          "|---|---|---|---|---|---|---|---|---|---|---|"]
+    for _, q in rr.iterrows():
+        L.append(f"| {q['rule']} | {q['from']} | {q['on']:.0%} | {q['caught']} of {q['episodes']} | " + (f"{q['lag_median']:+.0f} ({q['lag_max']:+d})" if q['lag_median'] == q['lag_median'] else "n/a")
+                 + f" | {q['avoided']:.0%} | {q['dd0']:.0f} | {q['dd1']:.0f} | {q['dd2']:.0f} | {q['dd3']:.0f} | {q['ann0']:+.1f} → {q['ann3']:+.1f} |")
+    b = rr.iloc[0]
+    L += ["", f"* **Closing matters more than the choice of rule.** Stopping new sales leaves the tranches already sold to take the loss; closing them is what cuts the marked drawdown "
+              f"(for '{b['rule']}': {b['dd0']:.0f} with no rule, {b['dd1']:.0f} when only stopping, {b['dd3']:.0f} when closing with the cost allowance).",
+          "* **The price is paid in calm times**: every rule gives up premium on the days it is ON without a crisis, and closing costs each time it triggers. The last column shows what is left.",
+          "* **These are marks, not fills.** In a crash the VIX is not a price at which variance can be bought back in size; the cost allowance is a guess, and a real exit can be much worse. "
+          "All of this is measured on years already examined.", ""]
     open(os.path.join(HERE, "EXPLORATION.md"), "w", encoding="utf-8").write("\n".join(L))
     print(info); print(ep.to_string()); print(sc.drop(columns=["h1", "h2"]).round(3).to_string()); print(sc[["signal", "h1", "h2"]].to_string())
