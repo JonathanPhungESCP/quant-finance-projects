@@ -19,15 +19,23 @@ jobs:
       - run: pip install pandas numpy requests yfinance
       - run: |
           mkdir -p _tmp_data && cd _tmp_data
-          curl -sSL -A "Mozilla/5.0" -o DSPX_History.csv https://cdn-api.cboe.com/api/global/us_indices/daily_prices/DSPX_History.csv
-          curl -sSL -A "Mozilla/5.0" -o BAA10Y.csv "https://fred.stlouisfed.org/graph/fredgraph.csv?id=BAA10Y"
           python - <<'PY'
-          import yfinance as yf, pandas as pd
+          import io, time, requests, pandas as pd, yfinance as yf
+          H = {"User-Agent": "Mozilla/5.0"}
+          def get(url, name):
+              for k in range(4):
+                  try:
+                      r = requests.get(url, headers=H, timeout=60); r.raise_for_status()
+                      open(name, "w").write(r.text); print(name, len(r.text)); return
+                  except Exception as e:
+                      print(name, "attempt", k, repr(e)[:200]); time.sleep(5)
+              raise SystemExit(name + " failed")
+          get("https://cdn-api.cboe.com/api/global/us_indices/daily_prices/DSPX_History.csv", "DSPX_History.csv")
+          get("https://fred.stlouisfed.org/graph/fredgraph.csv?id=BAA10Y", "BAA10Y.csv")
           d = yf.download(["^GSPC", "^VIX"], start="1990-01-01", auto_adjust=True, progress=False)["Close"]
           d.index = pd.to_datetime(d.index).tz_localize(None)
-          d.to_csv("yahoo_gspc_vix.csv")
+          d.to_csv("yahoo_gspc_vix.csv"); print(d.tail(2))
           PY
-          wc -l *.csv
       - name: Commit
         run: |
           git config user.name "github-actions[bot]"
