@@ -235,3 +235,13 @@ Run on 2026-12-15, after the protocol commit, on the public STOXX files and FRED
 | 2. Seller's P&L per tranche lower on those days, time-shift p ≤ 0.05 | +1.16 vs +2.62, p = 0.057 | **no** |
 
 **Not retained.** The rule cuts the drawdown by more than half and improves the ratio on the whole sample and on both halves, and large losses follow 7.1% of its days against 3.6% of all days. But the second criterion is missed (p = 0.057), and the rule was "both". As in protocol 5, no other seed or number of draws was tried. It is the strongest lead of this study, with the limits written in the protocol: a US credit series on a European index, and crises that fall on the same dates as in the US sample. The verdict is recorded in the notebook's configuration (`EUCR_REGISTERED`). The forward log of the rule starts on 2026-12-16.
+
+## Forward log of two rules from the exploration
+*Written on 2026-12-15.*
+
+[`EXPLORATION.md`](EXPLORATION.md) screens a declared family of 30 signals on the US seller of 1M variance. It is an exploration: nothing in it is retained. Two of its rows are logged day by day from 2026-12-16 in `forward_log_screen.csv`, so that they can be judged on days that did not exist when they were found:
+
+* **Realized volatility rising**: the 21-day change of 21-day realized volatility of the S&P 500 at or above the 80th percentile of its past.
+* **Oil falling**: the 21-day return of front-month WTI at or below the 20th percentile of its past.
+
+Both are read at the previous close (expanding percentiles, minimum 504 days, Yahoo history). With the term-structure rule of protocol 3 and the credit rule of protocol 8, that makes four rules in the forward test. At the evaluation date of protocol 3, P&L per year over maximum drawdown of the US seller of 1M variance will be computed with and without each rule on the forward days only, once, and the four results will be reported together: one rule out of four looking good is what chance alone produces fairly often.

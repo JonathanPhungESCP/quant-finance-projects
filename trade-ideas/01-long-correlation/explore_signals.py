@@ -243,9 +243,17 @@ def run(raw):
         pk = pctl(X[k]); v = pk.reindex(starts).dropna(); vm = pk.reindex(missed).dropna()
         if len(v) < 8:
             continue
-        hi, lo = int((v >= 0.8).sum()), int((v <= 0.2).sum()); n = len(v); kk = max(hi, lo)
-        prof.append({"variable": nm, "n": n, "median": float(v.median()), "top20": hi, "bottom20": lo, "side": "high" if hi >= lo else "low",
-                     "p": float(min(1.0, 2 * st.binom.sf(kk - 1, n, 0.2))), "median_missed": float(vm.median()) if len(vm) >= 5 else np.nan, "n_missed": len(vm)})
+        hi, lo = int((v >= 0.8).sum()), int((v <= 0.2).sum()); n = len(v)
+        pa = pk.reindex(yy.index).dropna()                              # how often the variable sits in each tail on ordinary days:
+        u_hi, u_lo = float((pa >= 0.8).mean()), float((pa <= 0.2).mean())  # not 20% when the variable has drifted over the decades
+        def two(h, l, m):
+            return float(min(1.0, 2 * min(st.binom.sf(h - 1, m, u_hi) if h else 1.0, st.binom.sf(l - 1, m, u_lo) if l else 1.0)))
+        hm, lm = int((vm >= 0.8).sum()), int((vm <= 0.2).sum())
+        side = "high" if (st.binom.sf(hi - 1, n, u_hi) if hi else 1.0) <= (st.binom.sf(lo - 1, n, u_lo) if lo else 1.0) else "low"
+        side_m = "high" if (st.binom.sf(hm - 1, len(vm), u_hi) if hm else 1.0) <= (st.binom.sf(lm - 1, len(vm), u_lo) if lm else 1.0) else "low"
+        prof.append({"variable": nm, "n": n, "median": float(v.median()), "top20": hi, "bottom20": lo, "usual_top": u_hi, "usual_bottom": u_lo, "side": side, "side_missed": side_m,
+                     "p": two(hi, lo, n), "median_missed": float(vm.median()) if len(vm) >= 5 else np.nan, "n_missed": len(vm),
+                     "top20_missed": hm, "bottom20_missed": lm, "p_missed": two(hm, lm, len(vm)) if len(vm) >= 5 else np.nan})
     info_prof = pd.DataFrame(prof)
     return ep, pd.DataFrame(out), {"profile": info_prof, "start": yy.index[0].date(), "end": yy.index[-1].date(), "days": len(yy), "base": float(bb.mean()),
                                    "loss_total": float(yy[bb].sum() / HV), "loss_avoided": float(yy[bb & on].sum() / HV),
@@ -305,17 +313,31 @@ if __name__ == "__main__":
     pr = prof.sort_values("p")
     L += ["## 3. What the loss episodes have in common", "",
           f"For each of the {len(ep)} episodes, every variable is read the day before the first losing tranche and placed in its own past (percentile, 0% = lowest ever, 100% = highest). "
-          "If a variable said nothing, about one episode in five would fall in its top 20% and one in five in its bottom 20%. The p-value (two-sided, not adjusted) asks whether the fuller of the two tails is fuller than that; "
+          "The table also gives how often the variable sits in each tail on ordinary days: for a variable that has drifted over the decades, such as SKEW, that is far from 20%. "
+          "The p-value (two-sided, not adjusted) asks whether a tail is fuller before the episodes than on ordinary days; "
           f"with {len(pr)} variables the bar for one of them is {0.05 / len(pr):.4f}.", "",
-          "| Variable, the day before | Episodes | Median percentile | In its top 20% | In its bottom 20% | p | Median percentile, episodes the credit rule missed |", "|---|---|---|---|---|---|---|"]
+          "| Variable, the day before | Episodes | Median percentile | In its top 20% (ordinary days) | In its bottom 20% (ordinary days) | p |", "|---|---|---|---|---|---|"]
     for _, q in pr.iterrows():
-        L.append(f"| {q['variable']} | {q['n']} | {q['median']:.0%} | {q['top20']} | {q['bottom20']} | {q['p']:.3f} | " + (f"{q['median_missed']:.0%} ({q['n_missed']})" if q['median_missed'] == q['median_missed'] else "n/a") + " |")
+        L.append(f"| {q['variable']} | {q['n']} | {q['median']:.0%} | {q['top20']} ({q['usual_top']:.0%}) | {q['bottom20']} ({q['usual_bottom']:.0%}) | {q['p']:.3f} |")
     b0 = pr.iloc[0]
     calm = prof.set_index("variable")
-    L += ["", f"* **Strongest regularity**: {b0['variable']} is in its {'top' if b0['side'] == 'high' else 'bottom'} 20% before {int(max(b0['top20'], b0['bottom20']))} of {b0['n']} episodes "
-              f"(p = {b0['p']:.3f}, bar {0.05 / len(pr):.4f}).",
+    L += ["", f"* **Strongest regularity**: {b0['variable']} is in its {'top' if b0['side'] == 'high' else 'bottom'} 20% before {int(b0['top20'] if b0['side'] == 'high' else b0['bottom20'])} of {b0['n']} episodes, "
+              f"against {(b0['usual_top'] if b0['side'] == 'high' else b0['usual_bottom']):.0%} of ordinary days (p = {b0['p']:.3f}, bar {0.05 / len(pr):.4f}).",
           "* **Reading across the table**: " + ("; ".join(f"{v} at a median percentile of {calm.loc[v, 'median']:.0%}" for v in ("VIX", "21-day realized vol", "S&P 500 vs its 1-year high", "Credit spread") if v in calm.index))
           + ". The percentile of 'S&P 500 vs its 1-year high' is high when the index is close to its high.",
           "* With fewer than twenty episodes these are descriptions, not laws: one more crisis can move any line of this table.", ""]
+    pm = prof.dropna(subset=["p_missed"]).sort_values("p_missed")
+    nm_ = int(pm["n_missed"].max()) if len(pm) else 0
+    L += ["## 4. What the missed episodes have in common", "",
+          f"The same reading, restricted to the {nm_} episodes of which the credit rule avoided less than a fifth: the crises that were not seen. "
+          f"With so few episodes a tail needs about half of them to stand out; the bar for one variable among {len(pm)} is {0.05 / max(len(pm), 1):.4f}.", "",
+          "| Variable, the day before | Episodes | Median percentile | In its top 20% (ordinary days) | In its bottom 20% (ordinary days) | p |", "|---|---|---|---|---|---|"]
+    for _, q in pm.iterrows():
+        L.append(f"| {q['variable']} | {q['n_missed']} | {q['median_missed']:.0%} | {q['top20_missed']} ({q['usual_top']:.0%}) | {q['bottom20_missed']} ({q['usual_bottom']:.0%}) | {q['p_missed']:.3f} |")
+    top = pm.head(4)
+    L += ["", "* **What stands out most**: " + "; ".join(f"{q['variable']} in its {'top' if q['side_missed'] == 'high' else 'bottom'} 20% before {q['top20_missed'] if q['side_missed'] == 'high' else q['bottom20_missed']} of {q['n_missed']} "
+                                                        f"(ordinary days: {(q['usual_top'] if q['side_missed'] == 'high' else q['usual_bottom']):.0%})" for _, q in top.iterrows()) + ".",
+          "* These are the conditions of a quiet market. They describe when the seller is exposed, not when the shock comes: the same conditions hold on a large share of ordinary days.",
+          "* Part of this is selection: an episode is 'missed' when credit was calm, and calm credit goes with a calm equity market.", ""]
     open(os.path.join(HERE, "EXPLORATION.md"), "w", encoding="utf-8").write("\n".join(L))
     print(info); print(ep.to_string()); print(sc.drop(columns=["h1", "h2"]).round(3).to_string()); print(sc[["signal", "h1", "h2"]].to_string())

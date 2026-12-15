@@ -16,13 +16,13 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install pandas yfinance requests
+      - run: pip install pandas numpy yfinance requests
       - run: python trade-ideas/01-long-correlation/forward_log.py
       - name: Commit new rows
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          for FILE in trade-ideas/01-long-correlation/forward_log.csv trade-ideas/01-long-correlation/forward_log_credit.csv; do
+          for FILE in trade-ideas/01-long-correlation/forward_log.csv trade-ideas/01-long-correlation/forward_log_credit.csv trade-ideas/01-long-correlation/forward_log_screen.csv; do
             if [ -f "$FILE" ]; then git add "$FILE"; fi
           done
           if git diff --cached --quiet; then echo "Nothing new."; exit 0; fi

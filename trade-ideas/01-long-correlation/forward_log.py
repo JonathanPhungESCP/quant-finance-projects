@@ -83,6 +83,37 @@ def build_credit(spread):
     return out.loc[START_CREDIT:].dropna(subset=["percentile"])
 
 
+# --- two rules from the exploration (EXPLORATION.md; PREREGISTRATION.md, forward log of 2026-12-15) ----------
+LOG_SCREEN = os.path.join(os.path.dirname(os.path.abspath(__file__)), "forward_log_screen.csv")
+START_SCREEN = "2026-12-16"
+
+
+def fetch_screen():
+    """S&P 500 (from 1990) and front-month WTI (from 2000) closes from Yahoo, as in explore_signals.py."""
+    import yfinance as yf
+    out = {}
+    for t in ("^GSPC", "CL=F"):
+        c = yf.download(t, start="1990-01-01", auto_adjust=True, progress=False)["Close"]
+        c = c.iloc[:, 0] if hasattr(c, "columns") else c
+        c.index = pd.to_datetime(c.index).tz_localize(None)
+        out[t] = c.dropna()
+    return out["^GSPC"], out["CL=F"]
+
+
+def build_screen(spx, oil):
+    import numpy as np
+    r = np.log(spx).diff().iloc[1:]
+    rv21 = np.sqrt((r ** 2).rolling(21).mean() * 252) * 100
+    rv_chg = rv21.diff(21)
+    oil_ret = np.log(oil.reindex(r.index).ffill(limit=5)).diff(21)
+    pct = lambda x: x.dropna().expanding(min_periods=MIN_HISTORY).rank(pct=True).reindex(x.index)
+    p_rv, p_oil = pct(rv_chg), pct(oil_ret)
+    out = pd.DataFrame({"rv21": rv21.round(4), "rv21_change_21d": rv_chg.round(4), "rv_percentile": p_rv.round(4), "rv_rising_on": (p_rv >= 0.80).astype(int),
+                        "oil_return_21d": oil_ret.round(4), "oil_percentile": p_oil.round(4), "oil_down_on": (p_oil <= 0.20).astype(int)})
+    out.index.name = "date"
+    return out.loc[START_SCREEN:].dropna(subset=["rv_percentile", "oil_percentile"])
+
+
 if __name__ == "__main__":
     today = pd.Timestamp.now(tz="America/New_York")
     table = build(*fetch())
@@ -96,4 +127,12 @@ if __name__ == "__main__":
         print(f"credit rule: {m} day(s) added; last logged: {credit.index[-1].date() if len(credit) else 'none'}")
     except Exception as e:                                        # never block the term-structure log
         print("credit rule not logged today:", e)
+    try:
+        screen = build_screen(*fetch_screen())
+        if today.hour < 17:
+            screen = screen.loc[screen.index < today.normalize().tz_localize(None)]
+        k = append(screen, LOG_SCREEN)
+        print(f"screen rules: {k} day(s) added; last logged: {screen.index[-1].date() if len(screen) else 'none'}")
+    except Exception as e:
+        print("screen rules not logged today:", e)
     sys.exit(0)
