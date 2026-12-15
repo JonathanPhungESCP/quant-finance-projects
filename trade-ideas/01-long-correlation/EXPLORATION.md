@@ -147,3 +147,26 @@ The same reading, restricted to the 10 episodes of which the credit rule avoided
 * **What stands out most**: S&P 500 vs its 1-year high in its top 20% before 7 of 10 (ordinary days: 24%); 21-day realized vol in its bottom 20% before 6 of 10 (ordinary days: 21%); VIX in its bottom 20% before 6 of 10 (ordinary days: 22%); SKEW in its top 20% before 8 of 10 (ordinary days: 47%).
 * These are the conditions of a quiet market. They describe when the seller is exposed, not when the shock comes: the same conditions hold on a large share of ordinary days.
 * Part of this is selection: an episode is 'missed' when credit was calm, and calm credit goes with a calm equity market.
+
+## 5. How fast does a rule react, and what does it save?
+
+The aim here is different: not to see the shock coming, but to get out soon enough after it starts. A loss episode is taken to begin on its first abnormal day, a daily move of the S&P 500 at least twice what the VIX implied the day before. The lag is the number of trading days between that day and the rule turning ON (negative: the rule was already ON up to five days earlier). The ladder is marked every day. Three ways of using a rule: stop selling; stop selling and close the open tranches at the VIX; the same with the remaining variance bought back 10% above the VIX, a rough allowance for the cost of getting out in a crash. The last four rules of the list are fast triggers that stay ON 10 trading days.
+
+| Rule | Since | ON | Episodes reacted to | Median lag (worst) | Large-loss P&L avoided | Max drawdown: every day | Stop selling | Stop and close | Stop and close, with cost | P&L per year: every day → stop and close, with cost |
+|---|---|---|---|---|---|---|---|---|---|---|
+| VIX at a 21-day high, 30% above its 21-day average | 1990 | 11% | 18 of 18 | +1 (+12) | 43% | -174 | -57 | -26 | -32 | +32.2 → +28.3 |
+| S&P 500 down 4% in 3 days | 1990 | 12% | 17 of 18 | +2 (+10) | 24% | -174 | -110 | -38 | -44 | +32.3 → +25.8 |
+| Credit spread widening over 21 days | 1992 | 19% | 18 of 18 | +0 (+19) | 49% | -174 | -99 | -40 | -42 | +30.6 → +21.9 |
+| VIX up 20% in 2 days | 1990 | 20% | 18 of 18 | +1 (+8) | 38% | -174 | -93 | -36 | -44 | +32.3 → +19.3 |
+| Oil down over 21 days | 2002 | 20% | 11 of 15 | +3 (+10) | 66% | -174 | -45 | -35 | -39 | +25.2 → +16.9 |
+| 21-day realized vol rising | 1992 | 22% | 17 of 18 | +1 (+15) | 58% | -174 | -55 | -34 | -41 | +30.5 → +16.3 |
+| VIX above VIX3M | 2006 | 11% | 15 of 15 | +1 (+8) | 33% | -174 | -113 | -40 | -48 | +21.7 → +16.0 |
+| 10-year yield down over 21 days | 1992 | 16% | 14 of 18 | +1 (+16) | 45% | -174 | -70 | -49 | -60 | +30.6 → +19.8 |
+| VIX3M/VIX low | 2008 | 12% | 13 of 13 | +1 (+8) | 35% | -174 | -112 | -37 | -57 | +21.5 → +14.5 |
+| 5-day realized vol above the VIX | 1992 | 24% | 18 of 18 | -2 (+2) | 47% | -174 | -90 | -18 | -34 | +30.6 → +6.8 |
+| Any of the four rules of the forward log | 2008 | 43% | 13 of 13 | -5 (+1) | 83% | -174 | -33 | -14 | -27 | +21.4 → +3.2 |
+| VIX up over 5 days | 1992 | 22% | 18 of 18 | -3 (+1) | 42% | -174 | -91 | -16 | -131 | +30.6 → -2.4 |
+
+* **Closing matters more than the choice of rule.** Stopping new sales leaves the tranches already sold to take the loss; closing them is what cuts the marked drawdown (for 'VIX at a 21-day high, 30% above its 21-day average': -174 with no rule, -57 when only stopping, -32 when closing with the cost allowance).
+* **The price is paid in calm times**: every rule gives up premium on the days it is ON without a crisis, and closing costs each time it triggers. The last column shows what is left.
+* **These are marks, not fills.** In a crash the VIX is not a price at which variance can be bought back in size; the cost allowance is a guess, and a real exit can be much worse. All of this is measured on years already examined.

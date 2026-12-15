@@ -305,7 +305,7 @@ def run(raw):
             on_ = o.loc[lo_:end]; on_ = on_[on_].index
             if len(on_):
                 caught += 1; lags.append(int(r.index.get_loc(on_[0]) - r.index.get_loc(t0)))
-        off = s_.where(okk)
+        off = s_.where(okk).reindex(r.index)
         never = off.where(off.isna(), False)
         a0, d0 = marked_ladder(r, vix, never)
         a1, d1 = marked_ladder(r, vix, off)
